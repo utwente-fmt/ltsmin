@@ -113,6 +113,16 @@ if { "$test_dve" == "yes" } {
 
 }
 
+if { "$test_promela" == "yes" } {
+    # TEST 20: tautology whose ltl2ba automaton has state ids >= 32 (issue #235)
+    compile_promela {"servers2.pml"}
+
+    dict set commands test20_seq cmd "$binpaths(prom2lts-seq) --strategy=scc \
+            servers2.pml.spins \
+            --ltl=$EXAMPLES_SRC_PATH/servers2.ltl"
+    dict set commands test20_seq exp "Empty product with LTL"
+}
+
 foreach testcase [dict keys $commands] {
     set command [dict get $commands $testcase cmd]
     set exp [dict get $commands $testcase exp]

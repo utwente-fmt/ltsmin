@@ -24,6 +24,8 @@ EXTRA_DIST  =	gear.1.etf \
 		Philosophers-5.pnml \
 		abp.mcrl2 \
 		fgs.promela \
+		servers2.pml \
+		servers2.ltl \
 		zune.pml
 
 if HAVE_LIBMCRL2
