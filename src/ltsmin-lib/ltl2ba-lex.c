@@ -238,6 +238,15 @@ ltsmin_ltl2ba(ltsmin_expr_t e)
 extern int sym_size, n_sym, sym_id;
 extern char **sym_table;
 
+// dense index of ltl2ba state s in states[0..count), or -1 if absent
+static int
+bstate_index(BState **states, int count, BState *s)
+{
+    for (int i = 0; i < count; i++)
+        if (states[i] == s) return i;
+    return -1;
+}
+
 ltsmin_buchi_t*
 ltsmin_buchi()
 {
@@ -253,12 +262,16 @@ ltsmin_buchi()
         return NULL;
     }
 
-    // mapping map_id[final * 32 + s_id + 1] -> state id
-    int map_id[32*32];
+    // Number the ltl2ba states densely, keyed on their address. Their ids are
+    // unbounded and only unique together with 'final', so a fixed-size table
+    // indexed by (final, id) mixes up states in larger automata (issue #235).
     int state_count = 0;
-    for(s = bstates->prv; s != bstates; s = s->prv) {
-        map_id[s->final * 32 + s->id + 1] = state_count++;
-    }
+    for(s = bstates->prv; s != bstates; s = s->prv)
+        state_count++;
+    BState **bs_map = RTmalloc(state_count * sizeof(BState *));
+    state_count = 0;
+    for(s = bstates->prv; s != bstates; s = s->prv)
+        bs_map[state_count++] = s;
 
     // allocate buchi struct
     res = RTmalloc(sizeof(ltsmin_buchi_t) + state_count * sizeof(ltsmin_buchi_state_t*));
@@ -292,7 +305,9 @@ ltsmin_buchi()
             bs->transitions[transition_count].acc_set = 0;
             bs->transitions[transition_count].pos = t->pos;
             bs->transitions[transition_count].neg = t->neg;
-            bs->transitions[transition_count].to_state = map_id[t->to->final*32+t->to->id+1];
+            int to = bstate_index(bs_map, res->state_count, t->to);
+            HREassert (to != -1, "Buchi transition to unknown state");
+            bs->transitions[transition_count].to_state = to;
             bs->transitions[transition_count].index = index++;
             transition_count++;
         }
@@ -300,5 +315,6 @@ ltsmin_buchi()
         res->states[state_count++] = bs;
     }
     res->trans_count = index;
+    RTfree(bs_map);
     return res;
 }
